@@ -13,6 +13,8 @@ import {
   PawPrint,
   Plus,
   Ruler,
+  RefreshCw,
+  Search,
   Sparkles,
   Sprout,
   Star,
@@ -21,7 +23,7 @@ import {
   Wind,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, uploadImage } from "../api";
 import { resolveStorefrontAsset } from "../config";
@@ -79,8 +81,23 @@ export default function ProductEditor() {
   const set = (k: string, v: any) => setF((p) => ({ ...p, [k]: v }));
   const setSpec = (k: string, v: any) => setF((p) => ({ ...p, plant_spec: { ...p.plant_spec, [k]: v } }));
 
+  const [catSearch, setCatSearch] = useState("");
+  const [refreshingCats, setRefreshingCats] = useState(false);
+
+  const loadCategories = async () => {
+    setRefreshingCats(true);
+    try {
+      const data = await api.get<any[]>("/categories");
+      setCats(Array.isArray(data) ? data : []);
+    } catch {
+      // ignore
+    } finally {
+      setRefreshingCats(false);
+    }
+  };
+
   useEffect(() => {
-    api.get("/categories").then(setCats).catch(() => {});
+    loadCategories();
     api.get("/brands").then(setBrands).catch(() => {});
     if (id) api.get(`/products/${id}`).then((p) => setF({
       ...empty,
@@ -99,6 +116,52 @@ export default function ProductEditor() {
       setF((prev) => ({ ...prev, category_id: prefillCategoryId }));
     }
   }, [id, prefillCategoryId]);
+
+  const { rootCategories, subcategoriesByParent, orphanCategories, filteredCategories } = useMemo(() => {
+    const byId = new Map<string, any>();
+    cats.forEach((c) => {
+      if (c && c.id) byId.set(String(c.id), c);
+    });
+
+    const roots: any[] = [];
+    const subsByParent: Record<string, any[]> = {};
+    const orphans: any[] = [];
+
+    cats.forEach((c) => {
+      if (!c || !c.id) return;
+      const pid = c.parent_id ? String(c.parent_id).trim() : null;
+      if (!pid) {
+        roots.push(c);
+      } else if (byId.has(pid)) {
+        if (!subsByParent[pid]) subsByParent[pid] = [];
+        subsByParent[pid].push(c);
+      } else {
+        orphans.push(c);
+      }
+    });
+
+    roots.sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.name.localeCompare(b.name));
+    Object.values(subsByParent).forEach((list) => {
+      list.sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.name.localeCompare(b.name));
+    });
+    orphans.sort((a, b) => a.name.localeCompare(b.name));
+
+    const s = catSearch.trim().toLowerCase();
+    const filtered = s
+      ? cats.filter(
+          (c) =>
+            (c.name && c.name.toLowerCase().includes(s)) ||
+            (c.slug && c.slug.toLowerCase().includes(s)),
+        )
+      : [];
+
+    return {
+      rootCategories: roots,
+      subcategoriesByParent: subsByParent,
+      orphanCategories: orphans,
+      filteredCategories: filtered,
+    };
+  }, [cats, catSearch]);
 
   const selectedCat = cats.find((c) => c.id === f.category_id) || null;
   const selectedParent = selectedCat?.parent_id
@@ -123,8 +186,7 @@ export default function ProductEditor() {
         parent_id: quickCatParent || null,
         image: quickCatImg || null,
       });
-      const updatedCats = await api.get<any[]>("/categories");
-      setCats(updatedCats);
+      await loadCategories();
       set("category_id", created.id);
       setQuickCatOpen(false);
       setQuickCatName("");
@@ -291,30 +353,152 @@ export default function ProductEditor() {
           <div>
             <div className="between" style={{ marginBottom: 6 }}>
               <label style={{ margin: 0 }}>Category</label>
-              <button
-                type="button"
-                className="btn ghost sm"
-                style={{ padding: "4px 10px", fontSize: 12 }}
-                onClick={() => { setQuickCatErr(""); setQuickCatOpen((o) => !o); }}
-              >
-                <FolderPlus size={13} aria-hidden="true" />
-                <span>{quickCatOpen ? "Close" : "+ New Category"}</span>
-              </button>
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  style={{ padding: "4px 8px", fontSize: 12 }}
+                  onClick={loadCategories}
+                  title="Reload all categories from database"
+                  disabled={refreshingCats}
+                >
+                  <RefreshCw size={12} className={refreshingCats ? "animate-spin" : ""} aria-hidden="true" />
+                  <span>{refreshingCats ? "Refreshing..." : "Refresh"}</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  style={{ padding: "4px 10px", fontSize: 12 }}
+                  onClick={() => { setQuickCatErr(""); setQuickCatOpen((o) => !o); }}
+                >
+                  <FolderPlus size={13} aria-hidden="true" />
+                  <span>{quickCatOpen ? "Close" : "+ New Category"}</span>
+                </button>
+              </div>
             </div>
+
+            {/* Quick Category Search & Filter */}
+            <div style={{ position: "relative", marginBottom: 6 }}>
+              <Search
+                size={13}
+                style={{
+                  position: "absolute",
+                  left: 10,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: "#94a3b8",
+                  pointerEvents: "none",
+                }}
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                placeholder="Type to filter categories (e.g. bird, fish, plant, soil)..."
+                value={catSearch}
+                onChange={(e) => setCatSearch(e.target.value)}
+                style={{
+                  paddingLeft: 30,
+                  paddingRight: catSearch ? 26 : 10,
+                  fontSize: 12,
+                  height: 32,
+                  borderRadius: 8,
+                }}
+              />
+              {catSearch && (
+                <button
+                  type="button"
+                  onClick={() => setCatSearch("")}
+                  style={{
+                    position: "absolute",
+                    right: 8,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    border: "none",
+                    background: "transparent",
+                    color: "#94a3b8",
+                    cursor: "pointer",
+                    padding: 0,
+                  }}
+                  title="Clear category filter"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            {/* Quick Category Suggestion Pills when searching */}
+            {catSearch.trim() && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+                {filteredCategories.length > 0 ? (
+                  filteredCategories.map((c) => {
+                    const isSel = f.category_id === c.id;
+                    const pCat = c.parent_id ? cats.find((x) => x.id === c.parent_id) : null;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          set("category_id", c.id);
+                          setCatSearch("");
+                        }}
+                        style={{
+                          padding: "4px 10px",
+                          borderRadius: 8,
+                          fontSize: 11.5,
+                          fontWeight: isSel ? 700 : 500,
+                          background: isSel ? "#15803d" : "#eef9f2",
+                          color: isSel ? "#fff" : "#166534",
+                          border: isSel ? "1px solid #15803d" : "1px solid #bbf7d0",
+                          cursor: "pointer",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 5,
+                        }}
+                      >
+                        {pCat && <span style={{ opacity: 0.7 }}>{pCat.name} → </span>}
+                        <span>{c.name}</span>
+                        {isSel && <Check size={12} />}
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div style={{ fontSize: 11.5, color: "#94a3b8", padding: "2px 4px" }}>
+                    No categories matching "{catSearch}". Use "+ New Category" to create it.
+                  </div>
+                )}
+              </div>
+            )}
+
             <select value={f.category_id} onChange={(e) => set("category_id", e.target.value)}>
               <option value="">— none —</option>
-              {/* Top-level categories first, each followed by its sub-categories */}
-              {cats.filter((c) => !c.parent_id).map((parent) => {
-                const kids = cats.filter((c) => c.parent_id === parent.id);
-                return kids.length ? (
+              {/* Top-level categories and their nested sub-categories */}
+              {rootCategories.map((parent) => {
+                const kids = subcategoriesByParent[parent.id] || [];
+                return kids.length > 0 ? (
                   <optgroup key={parent.id} label={parent.name}>
-                    <option value={parent.id}>{parent.name} (all)</option>
-                    {kids.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    <option value={parent.id}>{parent.name} (Parent / All)</option>
+                    {kids.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        ↳ {c.name}
+                      </option>
+                    ))}
                   </optgroup>
                 ) : (
-                  <option key={parent.id} value={parent.id}>{parent.name}</option>
+                  <option key={parent.id} value={parent.id}>
+                    {parent.name}
+                  </option>
                 );
               })}
+              {/* Orphan categories whose parent_id did not match any active category */}
+              {orphanCategories.length > 0 && (
+                <optgroup label="Other Categories">
+                  {orphanCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
 
             {selectedCat && (
@@ -459,39 +643,168 @@ export default function ProductEditor() {
             )}
           </div>
         </div>
-        {/* Extra shelves — a plant keeps its category above and still shows on
-            every room page ticked here (Living Room, Bedroom, Balcony, Office). */}
-        {cats.some((c) => c.parent_id) && (
+        {/* Extra categories / collections — allowing any product to also appear under other relevant categories */}
+        {cats.length > 0 && (
           <div style={{ marginTop: 14 }}>
-            <label>Also show in</label>
+            <label>Also show in (Secondary Categories)</label>
             <div style={{ fontSize: 12, color: "#666", marginBottom: 8 }}>
-              Extra collections this product appears in — the “Transform Your Home” room pages.
+              Optional: Select any additional categories where this product should also be listed.
             </div>
-            {cats.filter((p) => !p.parent_id && cats.some((c) => c.parent_id === p.id)).map((parent) => (
-              <div key={parent.id} style={{ marginBottom: 8 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--primary-dark)" }}>{parent.name}</div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 4 }}>
-                  {cats.filter((c) => c.parent_id === parent.id).map((c) => (
-                    <label key={c.id} style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 400 }}>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
+                gap: 12,
+                background: "#f8fafc",
+                padding: 12,
+                borderRadius: 10,
+                border: "1px solid #e2e8f0",
+              }}
+            >
+              {rootCategories.map((parent) => {
+                const kids = subcategoriesByParent[parent.id] || [];
+                return (
+                  <div
+                    key={parent.id}
+                    style={{
+                      background: "#fff",
+                      padding: "8px 10px",
+                      borderRadius: 8,
+                      border: "1px solid #e2e8f0",
+                    }}
+                  >
+                    <label
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 7,
+                        fontWeight: 600,
+                        fontSize: 12.5,
+                        color: "var(--primary-dark)",
+                        margin: 0,
+                        cursor: "pointer",
+                      }}
+                    >
                       <input
                         type="checkbox"
                         style={{ width: "auto", margin: 0 }}
-                        checked={f.extra_category_ids.includes(c.id)}
+                        checked={f.extra_category_ids.includes(parent.id)}
+                        disabled={f.category_id === parent.id}
                         onChange={(e) =>
                           set(
                             "extra_category_ids",
                             e.target.checked
-                              ? [...f.extra_category_ids, c.id]
-                              : f.extra_category_ids.filter((x: string) => x !== c.id),
+                              ? [...f.extra_category_ids, parent.id]
+                              : f.extra_category_ids.filter((x: string) => x !== parent.id),
                           )
                         }
                       />
-                      {c.name}
+                      <span>{parent.name}</span>
+                      {f.category_id === parent.id && (
+                        <span style={{ fontSize: 10.5, color: "#15803d", fontWeight: 700 }}>(Primary)</span>
+                      )}
                     </label>
-                  ))}
+
+                    {kids.length > 0 && (
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 5,
+                          marginTop: 6,
+                          paddingLeft: 18,
+                          borderLeft: "2px solid #e2e8f0",
+                        }}
+                      >
+                        {kids.map((c) => (
+                          <label
+                            key={c.id}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 6,
+                              fontWeight: 400,
+                              fontSize: 12,
+                              margin: 0,
+                              cursor: "pointer",
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              style={{ width: "auto", margin: 0 }}
+                              checked={f.extra_category_ids.includes(c.id)}
+                              disabled={f.category_id === c.id}
+                              onChange={(e) =>
+                                set(
+                                  "extra_category_ids",
+                                  e.target.checked
+                                    ? [...f.extra_category_ids, c.id]
+                                    : f.extra_category_ids.filter((x: string) => x !== c.id),
+                                )
+                              }
+                            />
+                            <span>↳ {c.name}</span>
+                            {f.category_id === c.id && (
+                              <span style={{ fontSize: 10.5, color: "#15803d", fontWeight: 700 }}>(Primary)</span>
+                            )}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {orphanCategories.length > 0 && (
+                <div
+                  style={{
+                    background: "#fff",
+                    padding: "8px 10px",
+                    borderRadius: 8,
+                    border: "1px solid #e2e8f0",
+                  }}
+                >
+                  <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--primary-dark)", marginBottom: 6 }}>
+                    Other Categories
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                    {orphanCategories.map((c) => (
+                      <label
+                        key={c.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 6,
+                          fontWeight: 400,
+                          fontSize: 12,
+                          margin: 0,
+                          cursor: "pointer",
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          style={{ width: "auto", margin: 0 }}
+                          checked={f.extra_category_ids.includes(c.id)}
+                          disabled={f.category_id === c.id}
+                          onChange={(e) =>
+                            set(
+                              "extra_category_ids",
+                              e.target.checked
+                                ? [...f.extra_category_ids, c.id]
+                                : f.extra_category_ids.filter((x: string) => x !== c.id),
+                            )
+                          }
+                        />
+                        <span>{c.name}</span>
+                        {f.category_id === c.id && (
+                          <span style={{ fontSize: 10.5, color: "#15803d", fontWeight: 700 }}>(Primary)</span>
+                        )}
+                      </label>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              )}
+            </div>
           </div>
         )}
       </div>

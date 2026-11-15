@@ -738,34 +738,63 @@ export default function Categories() {
         }
         .cat-card {
           background: #fff;
-          border: 1px solid var(--border);
-          border-radius: 18px;
-          padding: 18px 20px;
+          border: 1px solid #e2e8f0;
+          border-radius: 16px;
+          padding: 16px 20px;
           margin-bottom: 14px;
-          box-shadow: var(--shadow-sm);
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+          transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .cat-card:hover {
+          border-color: #cbd5e1;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
         }
         .cat-card-header {
           display: flex;
           flex-wrap: wrap;
           align-items: center;
           justify-content: space-between;
-          gap: 14px;
+          gap: 14px 20px;
         }
         .cat-identity {
           display: flex;
           align-items: center;
-          gap: 12px;
+          gap: 14px;
           min-width: 0;
-          flex: 1 1 280px;
+          flex: 1 1 320px;
+        }
+        .cat-meta-col {
+          min-width: 0;
+          flex: 1;
+        }
+        .cat-title-badges {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px 10px;
+        }
+        .cat-title {
+          margin: 0;
+          font-size: 17.5px;
+          font-weight: 700;
+          color: #0f172a;
+          line-height: 1.25;
+        }
+        .cat-blurb {
+          margin: 4px 0 0;
+          font-size: 12.5px;
+          color: #64748b;
+          line-height: 1.4;
         }
         .cat-reorder-col {
           display: flex;
           flex-direction: column;
           gap: 3px;
+          flex-shrink: 0;
         }
         .cat-icon-btn {
-          width: 26px;
-          height: 22px;
+          width: 24px;
+          height: 20px;
           border-radius: 6px;
           border: 1px solid var(--border);
           background: #fff;
@@ -774,6 +803,7 @@ export default function Categories() {
           align-items: center;
           justify-content: center;
           padding: 0;
+          cursor: pointer;
         }
         .cat-icon-btn:hover:not(:disabled) {
           border-color: var(--primary);
@@ -788,19 +818,26 @@ export default function Categories() {
           display: flex;
           flex-wrap: wrap;
           align-items: center;
-          gap: 8px;
+          gap: 7px;
+          flex-shrink: 0;
+        }
+        .cat-actions .btn,
+        .cat-actions .cat-count-link {
+          white-space: nowrap;
+          flex-shrink: 0;
         }
         .cat-slug-link {
           display: inline-flex;
           align-items: center;
           gap: 4px;
-          font-size: 12px;
+          font-size: 11.5px;
           font-weight: 600;
           color: #047857;
           background: #ecfdf5;
           padding: 2px 8px;
           border-radius: 999px;
           border: 1px solid #d1fae5;
+          white-space: nowrap;
         }
         .cat-slug-link:hover {
           background: #d1fae5;
@@ -814,13 +851,22 @@ export default function Categories() {
           color: #1e293b;
           background: #f1f5f9;
           padding: 6px 11px;
-          border-radius: 999px;
+          border-radius: 8px;
           border: 1px solid #e2e8f0;
+          white-space: nowrap;
         }
         .cat-count-link:hover {
           border-color: var(--primary);
           color: var(--primary-dark);
           background: var(--primary-50);
+        }
+        .cat-add-btn {
+          background: #16a34a !important;
+          color: #fff !important;
+          border-color: #16a34a !important;
+        }
+        .cat-add-btn:hover {
+          background: #15803d !important;
         }
         .cat-edit-panel {
           margin-top: 16px;
@@ -860,23 +906,74 @@ export default function Categories() {
         .cat-sub-list {
           margin-top: 14px;
           border-top: 1px solid #f1f5f9;
-          padding-top: 10px;
+          padding-top: 12px;
           display: flex;
           flex-direction: column;
           gap: 8px;
         }
         .cat-sub-item {
           border: 1px solid #eef2f6;
+          border-left: 3px solid #10b981;
           border-radius: 12px;
-          padding: 10px 12px;
-          background: #fcfefd;
+          padding: 9px 12px;
+          background: #fafcfb;
+          transition: background 0.15s ease;
+        }
+        .cat-sub-item:hover {
+          background: #f4f9f6;
         }
         .cat-sub-row {
           display: flex;
           flex-wrap: wrap;
           align-items: center;
           justify-content: space-between;
+          gap: 10px 16px;
+        }
+        .cat-sub-identity {
+          display: flex;
+          align-items: center;
           gap: 10px;
+          min-width: 0;
+          flex: 1 1 260px;
+        }
+        .cat-sub-actions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+          flex-shrink: 0;
+        }
+        @media (max-width: 1280px) {
+          .cat-card-header {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 12px;
+          }
+          .cat-identity {
+            width: 100%;
+          }
+          .cat-actions {
+            width: 100%;
+            justify-content: flex-start;
+            padding-top: 10px;
+            border-top: 1px dashed #e2e8f0;
+          }
+        }
+        @media (max-width: 1100px) {
+          .cat-sub-row {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+          }
+          .cat-sub-identity {
+            width: 100%;
+          }
+          .cat-sub-actions {
+            width: 100%;
+            justify-content: flex-start;
+            padding-top: 8px;
+            border-top: 1px dashed #e2e8f0;
+          }
         }
         @media (max-width: 900px) {
           .cat-create-grid,
@@ -1129,9 +1226,9 @@ export default function Categories() {
 
                   <CategoryThumb src={cat.image} alt={cat.name} size={52} round />
 
-                  <div style={{ minWidth: 0 }}>
-                    <div className="flex" style={{ gap: 8, alignItems: "center" }}>
-                      <h3 style={{ margin: 0, fontSize: 18 }}>{cat.name}</h3>
+                  <div className="cat-meta-col">
+                    <div className="cat-title-badges">
+                      <h3 className="cat-title">{cat.name}</h3>
                       <a
                         href={storefrontCategoryUrl(cat.slug)}
                         target="_blank"
@@ -1149,7 +1246,7 @@ export default function Categories() {
                       )}
                       {cat.hero_image && <span className="pill blue">Custom Hero</span>}
                     </div>
-                    <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }}>
+                    <p className="cat-blurb">
                       {cat.blurb || "No tagline set"}
                     </p>
                   </div>
@@ -1165,7 +1262,7 @@ export default function Categories() {
                     <span>{cat.product_count ?? 0} products</span>
                   </Link>
 
-                  <Link to={`/products/new?category_id=${cat.id}`} className="btn sm">
+                  <Link to={`/products/new?category_id=${cat.id}`} className="btn sm cat-add-btn">
                     <Plus size={14} aria-hidden="true" />
                     <span>Add Product</span>
                   </Link>
@@ -1290,7 +1387,7 @@ export default function Categories() {
                     return (
                       <div className="cat-sub-item" key={sub.id}>
                         <div className="cat-sub-row">
-                          <div className="flex" style={{ gap: 10, alignItems: "center", minWidth: 0 }}>
+                          <div className="cat-sub-identity">
                             <div className="cat-reorder-col" aria-label="Reorder sub-category">
                               <button
                                 type="button"
@@ -1311,10 +1408,10 @@ export default function Categories() {
                                 <ArrowDown size={11} aria-hidden="true" />
                               </button>
                             </div>
-                            <CategoryThumb src={sub.image} alt={sub.name} size={38} />
-                            <div>
-                              <div className="flex" style={{ gap: 8, alignItems: "center" }}>
-                                <strong style={{ fontSize: 14, color: "#0f172a" }}>{sub.name}</strong>
+                            <CategoryThumb src={sub.image} alt={sub.name} size={40} round />
+                            <div className="cat-meta-col">
+                              <div className="cat-title-badges">
+                                <strong style={{ fontSize: 14.5, color: "#0f172a", fontWeight: 700 }}>{sub.name}</strong>
                                 <a
                                   href={storefrontCategoryUrl(sub.slug)}
                                   target="_blank"
@@ -1326,15 +1423,15 @@ export default function Categories() {
                                 </a>
                               </div>
                               {sub.blurb && (
-                                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+                                <div className="cat-blurb">
                                   {sub.blurb}
                                 </div>
                               )}
                             </div>
                           </div>
 
-                          <div className="cat-actions">
-                            <Link to={`/products?category_id=${sub.id}`} className="cat-count-link">
+                          <div className="cat-actions cat-sub-actions">
+                            <Link to={`/products?category_id=${sub.id}`} className="cat-count-link" title="View products">
                               <Package size={12} aria-hidden="true" />
                               <span>{sub.product_count ?? 0}</span>
                             </Link>
